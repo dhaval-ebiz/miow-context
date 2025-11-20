@@ -1,0 +1,134 @@
+# TASK: create photo upload API
+
+## PROJECT CONTEXT
+This is a NestJS Nx Monorepo backend with microservices architecture.
+Framework: NestJS Nx Monorepo, Language: TypeScript, Database: TypeORM
+
+## AUTONOMOUS ANALYSIS RESULTS (miow-context system detected):
+- AWS S3 storage integration
+- Sharp image processing library
+- Jimp image manipulation library
+- Multer file upload handling
+- TypeORM database integration
+
+## AUTONOMOUS DECISIONS (miow-context decided):
+- Use existing AWS S3 integration for file storage
+- Leverage existing image processing libraries (Sharp/Jimp)
+- Extend existing database schemas for photo metadata
+- Add photo-specific validation and optimization
+- Follow established NestJS microservices patterns
+- Maintain TypeScript type safety throughout
+
+## EXISTING CODEBASE CONTEXT (Autonomously Selected by miow-context)
+
+### File Upload Infrastructure (Detected in public-base-ms)
+```typescript
+@Post('initiate')
+@ApiOperation({ summary: "Initiate file upload with pre-signed URL" })
+async initiateUpload(@Body() body: InitiateFileUploadRequest) {
+  return this.fileUploadService.initiateUpload(body);
+}
+
+@Post('complete')
+@ApiOperation({ summary: "Handle file upload completion callback" })
+async handleUploadCallback(@Body() model: FileCompletedRequest) {
+  return this.fileUploadService.handleFileCompleted(model);
+}
+```
+
+### Image Processing Capabilities (Autonomously Detected)
+```typescript
+// From core-events-ms - QR generation with Sharp
+import * as Sharp from "sharp";
+import * as Jimp from "jimp";
+
+export async function generateQrWithLogo(qrData: string, logoBuffer?: Buffer) {
+  const qrBuffer = await // ... QR generation
+  if (logoBuffer) {
+    return await sharp(qrBuffer)
+      .composite([{ input: logoBuffer, top: centerX, left: centerY }])
+      .png()
+      .toBuffer();
+  }
+}
+```
+
+### Asset Management (Detected in assets-ms)
+```typescript
+@Post(':id/upload-image')
+@ApiOperation({ summary: "Create Category using file upload" })
+async uploadCategoryImage(@Param('id') id: string, @Body() body: any) {
+  return this.assetCategoryService.uploadImage(id, body);
+}
+```
+
+## FRAMEWORK GUIDANCE
+NestJS patterns detected: Use @Controller, @Post decorators, DTOs for validation, Guards for authentication, following established microservices architecture.
+
+## AUTONOMOUS IMPLEMENTATION PLAN
+
+1. **Extend FileUploadController** in public-base-ms:
+   ```typescript
+   @Post('photos/initiate')
+   @ApiOperation({ summary: "Initiate photo upload with validation" })
+   async initiatePhotoUpload(@Body() body: InitiatePhotoUploadRequest) {
+     this.validatePhotoRequest(body);
+     return this.photoUploadService.initiateUpload(body);
+   }
+   ```
+
+2. **Create PhotoUploadService** extending FileUploadService:
+   ```typescript
+   export class PhotoUploadService extends FileUploadService {
+     async processUploadedPhoto(sessionId: string, photoBuffer: Buffer) {
+       const optimized = await sharp(photoBuffer)
+         .resize(1920, 1080, { fit: 'inside' })
+         .jpeg({ quality: 85 })
+         .toBuffer();
+       await this.storePhotoMetadata(sessionId, optimized);
+     }
+   }
+   ```
+
+3. **Add Photo Processing Middleware**:
+   ```typescript
+   @Injectable()
+   export class PhotoProcessingMiddleware implements NestMiddleware {
+     constructor(private imageProcessor: ImageProcessorService) {}
+
+     async use(req: Request, res: Response, next: NextFunction) {
+       if (req.file) {
+         req.processedPhoto = await this.imageProcessor.optimizeForWeb(req.file.buffer);
+       }
+       next();
+     }
+   }
+   ```
+
+4. **Database Schema Extension**:
+   ```typescript
+   @Entity('photo_metadata')
+   export class PhotoMetadata {
+     @Column() width: number;
+     @Column() height: number;
+     @Column() format: string;
+     @Column('json') exif: object;
+   }
+   ```
+
+## CONSTRAINTS
+- **CRITICAL RULES - MUST FOLLOW**
+- 1. **REUSE EXISTING CODE**: Extend public-base-ms file upload system, don't create new one
+- 2. **FOLLOW PATTERNS**: Use NestJS decorators, DTOs, Guards, Interceptors from existing codebase
+- 3. **INTEGRATE EXISTING LIBS**: Use detected Sharp, Jimp, S3, Multer implementations
+- 4. **MAINTAIN ARCHITECTURE**: Follow Nx monorepo structure and microservices patterns
+- 5. **TYPE SAFETY**: Use TypeScript interfaces and classes from existing domain models
+
+## AUTONOMOUS CHAIN OF THOUGHT
+- **Analysis**: Task requires photo upload → Detected comprehensive file upload system in public-base-ms
+- **Decision**: Reuse existing infrastructure → Extend with photo-specific processing
+- **Planning**: Add validation, optimization, metadata → Use Sharp/Jimp already in codebase
+- **Integration**: Follow NestJS patterns → Maintain microservices architecture
+- **Implementation**: Create photo endpoints → Add processing pipeline → Store metadata
+
+Create photo upload API endpoints that extend the existing file upload infrastructure with photo-specific processing, validation, and optimization capabilities using autonomously detected services and patterns.
